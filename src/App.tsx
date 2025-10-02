@@ -18,6 +18,7 @@ export default function App() {
   const [edgeRoughness, setEdgeRoughness] = useState([50]); // 0-100, controls edge smoothness
   const [horizontalPosition, setHorizontalPosition] = useState([50]); // 0-100, center position
   const [verticalPosition, setVerticalPosition] = useState([50]); // 0-100, center position
+  const [shapeSize, setShapeSize] = useState([50]); // 0-100, controls shape size
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 }); // Offset from click position to shape center
   const [maskSeed, setMaskSeed] = useState(Math.random()); // Seed for consistent mask generation
@@ -33,13 +34,15 @@ export default function App() {
   }, []);
 
   // Generate organic shape mask
-  const generateOrganicMask = useCallback((size: number, roughness: number, horizPos: number, vertPos: number, seed: number): boolean[][] => {
+  const generateOrganicMask = useCallback((size: number, roughness: number, horizPos: number, vertPos: number, seed: number, sizePercent: number): boolean[][] => {
     const random = seededRandom(seed);
     const mask: boolean[][] = [];
     // Convert position from 0-100 to actual grid position (allowing outside the grid)
     const centerX = (horizPos / 100) * size;
     const centerY = (vertPos / 100) * size;
-    const baseRadius = Math.min(size * 0.35, size / 2 - 1); // Ensure at least half squares are visible
+    // Convert size from 0-100 to radius multiplier (10% to 200% of default)
+    const sizeMultiplier = 0.1 + (sizePercent / 100) * 1.9;
+    const baseRadius = Math.min(size * 0.35, size / 2 - 1) * sizeMultiplier;
 
     // Create noise-based edge variation
     const roughnessScale = (roughness / 100) * 2; // Convert to 0-2 range
@@ -112,7 +115,7 @@ export default function App() {
     const newPattern: PatternSquare[][] = [];
     // Generate new seed for new pattern
     setMaskSeed(Math.random());
-    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed) : null;
+    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed, shapeSize[0]) : null;
     
     for (let row = 0; row < size; row++) {
       newPattern[row] = [];
@@ -244,12 +247,12 @@ export default function App() {
     generateRandomPattern();
   }, [gridSize[0], organicShape, edgeRoughness[0]]); // Regenerate when shape settings change (not position)
 
-  // Update mask when position changes without regenerating grayscale values
+  // Update mask when position or size changes without regenerating grayscale values
   useEffect(() => {
     if (!organicShape || pattern.length === 0) return;
 
     const size = gridSize[0];
-    const mask = generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed);
+    const mask = generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed, shapeSize[0]);
 
     setPattern(prevPattern => {
       const newPattern = prevPattern.map((row, rowIndex) =>
@@ -260,7 +263,7 @@ export default function App() {
       );
       return newPattern;
     });
-  }, [horizontalPosition[0], verticalPosition[0], organicShape, gridSize, edgeRoughness, maskSeed, generateOrganicMask]);
+  }, [horizontalPosition[0], verticalPosition[0], shapeSize[0], organicShape, gridSize, edgeRoughness, maskSeed, generateOrganicMask]);
 
   // Redraw canvas when pattern changes
   useEffect(() => {
@@ -380,6 +383,17 @@ export default function App() {
                 />
               </div>
 
+              {/* Shape Mode Toggle */}
+              <div className="space-y-3 mb-4">
+                <div className="flex items-center space-x-3">
+                  <Switch
+                    checked={organicShape}
+                    onCheckedChange={setOrganicShape}
+                  />
+                  <span className="text-sm font-medium">Organic Shape</span>
+                </div>
+              </div>
+
               {/* Edge Roughness Control - Only shown when organic shape is enabled */}
               {organicShape && (
                 <>
@@ -430,19 +444,23 @@ export default function App() {
                       className="w-full"
                     />
                   </div>
+
+                  <div className="space-y-1 mb-4">
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="text-sm font-medium">Shape Size</label>
+                      <span className="text-sm text-gray-500">{shapeSize[0]}%</span>
+                    </div>
+                    <Slider
+                      value={shapeSize}
+                      onValueChange={setShapeSize}
+                      min={0}
+                      max={100}
+                      step={1}
+                      className="w-full"
+                    />
+                  </div>
                 </>
               )}
-
-              {/* Shape Mode Toggle */}
-              <div className="space-y-3">
-                <div className="flex items-center space-x-3">
-                  <Switch
-                    checked={organicShape}
-                    onCheckedChange={setOrganicShape}
-                  />
-                  <span className="text-sm font-medium">Organic Shape</span>
-                </div>
-              </div>
 
               {/* Action Buttons */}
               <div className="space-y-3 pt-4">
