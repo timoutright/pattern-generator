@@ -313,8 +313,8 @@ export default function App() {
               <h3 className="mb-4">Controls</h3>
               
               {/* Grid Size Control */}
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
+              <div className="space-y-1 mb-4">
+                <div className="flex justify-between items-center mb-2">
                   <label className="text-sm font-medium">Grid Size</label>
                   <span className="text-sm text-gray-500">{gridSize[0]}×{gridSize[0]}</span>
                 </div>
@@ -331,8 +331,8 @@ export default function App() {
               {/* Edge Roughness Control - Only shown when organic shape is enabled */}
               {organicShape && (
                 <>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
+                  <div className="space-y-1 mb-4">
+                    <div className="flex justify-between items-center mb-2">
                       <label className="text-sm font-medium">Edge Roughness</label>
                       <span className="text-sm text-gray-500">{edgeRoughness[0]}%</span>
                     </div>
@@ -344,13 +344,13 @@ export default function App() {
                       step={1}
                       className="w-full"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-500 pt-2">
                       Controls how smooth (0%) or jagged (100%) the pattern edge appears
                     </p>
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
+                  <div className="space-y-1 mb-4">
+                    <div className="flex justify-between items-center mb-2">
                       <label className="text-sm font-medium">Horizontal Position</label>
                       <span className="text-sm text-gray-500">{horizontalPosition[0]}%</span>
                     </div>
@@ -364,8 +364,8 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
+                  <div className="space-y-1 mb-4">
+                    <div className="flex justify-between items-center mb-2">
                       <label className="text-sm font-medium">Vertical Position</label>
                       <span className="text-sm text-gray-500">{verticalPosition[0]}%</span>
                     </div>
