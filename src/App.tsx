@@ -19,22 +19,34 @@ export default function App() {
   const [horizontalPosition, setHorizontalPosition] = useState([50]); // 0-100, center position
   const [verticalPosition, setVerticalPosition] = useState([50]); // 0-100, center position
   const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 }); // Offset from click position to shape center
+  const [maskSeed, setMaskSeed] = useState(Math.random()); // Seed for consistent mask generation
   const canvasSize = 400; // Fixed canvas size for display
 
+  // Simple seeded random number generator
+  const seededRandom = useCallback((seed: number) => {
+    let value = seed;
+    return () => {
+      value = (value * 9301 + 49297) % 233280;
+      return value / 233280;
+    };
+  }, []);
+
   // Generate organic shape mask
-  const generateOrganicMask = useCallback((size: number, roughness: number, horizPos: number, vertPos: number): boolean[][] => {
+  const generateOrganicMask = useCallback((size: number, roughness: number, horizPos: number, vertPos: number, seed: number): boolean[][] => {
+    const random = seededRandom(seed);
     const mask: boolean[][] = [];
     // Convert position from 0-100 to actual grid position (allowing outside the grid)
     const centerX = (horizPos / 100) * size;
     const centerY = (vertPos / 100) * size;
     const baseRadius = Math.min(size * 0.35, size / 2 - 1); // Ensure at least half squares are visible
-    
+
     // Create noise-based edge variation
     const roughnessScale = (roughness / 100) * 2; // Convert to 0-2 range
-    
+
     // For larger grids (22+), use more blob-like generation with multiple noise frequencies
     const useBlobMode = size >= 22;
-    
+
     for (let row = 0; row < size; row++) {
       mask[row] = [];
       for (let col = 0; col < size; col++) {
@@ -42,40 +54,40 @@ export default function App() {
         const dy = row - centerY;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const angle = Math.atan2(dy, dx);
-        
+
         let totalNoise = 0;
-        
+
         if (useBlobMode) {
           // Multi-frequency noise for blob-like shapes
-          const freq1 = 2.5 + Math.random() * 1.5; // Base frequency
-          const freq2 = 4.0 + Math.random() * 2.0; // Higher frequency
-          const freq3 = 6.5 + Math.random() * 2.5; // Detail frequency
-          
+          const freq1 = 2.5 + random() * 1.5; // Base frequency
+          const freq2 = 4.0 + random() * 2.0; // Higher frequency
+          const freq3 = 6.5 + random() * 2.5; // Detail frequency
+
           // Multiple sine/cosine waves at different frequencies for organic blob shape
-          const noise1 = Math.sin(angle * freq1 + Math.random() * Math.PI * 2) * roughnessScale * 0.8;
-          const noise2 = Math.cos(angle * freq2 + Math.random() * Math.PI * 2) * roughnessScale * 0.6;
-          const noise3 = Math.sin(angle * freq3 + Math.random() * Math.PI * 2) * roughnessScale * 0.4;
-          
+          const noise1 = Math.sin(angle * freq1 + random() * Math.PI * 2) * roughnessScale * 0.8;
+          const noise2 = Math.cos(angle * freq2 + random() * Math.PI * 2) * roughnessScale * 0.6;
+          const noise3 = Math.sin(angle * freq3 + random() * Math.PI * 2) * roughnessScale * 0.4;
+
           // Add some radial variation for more organic feel
-          const radialNoise = Math.sin(distance * 0.5 + Math.random() * Math.PI) * roughnessScale * 0.3;
-          
+          const radialNoise = Math.sin(distance * 0.5 + random() * Math.PI) * roughnessScale * 0.3;
+
           totalNoise = noise1 + noise2 + noise3 + radialNoise;
         } else {
           // Original circular-based generation for smaller grids
-          const noise1 = Math.sin(angle * 3 + Math.random() * Math.PI) * roughnessScale;
-          const noise2 = Math.cos(angle * 5 + Math.random() * Math.PI) * roughnessScale * 0.5;
+          const noise1 = Math.sin(angle * 3 + random() * Math.PI) * roughnessScale;
+          const noise2 = Math.cos(angle * 5 + random() * Math.PI) * roughnessScale * 0.5;
           totalNoise = noise1 + noise2;
         }
-        
+
         const adjustedRadius = baseRadius + totalNoise;
         mask[row][col] = distance <= adjustedRadius;
       }
     }
-    
+
     // Ensure at least 50% of squares are visible
     const totalSquares = size * size;
     const visibleSquares = mask.flat().filter(Boolean).length;
-    
+
     if (visibleSquares < totalSquares * 0.5) {
       // If less than 50% visible, expand the shape slightly
       const expansionRadius = baseRadius * 1.2;
@@ -90,15 +102,17 @@ export default function App() {
         }
       }
     }
-    
+
     return mask;
-  }, []);
+  }, [seededRandom]);
 
   // Generate random pattern
   const generateRandomPattern = useCallback(() => {
     const size = gridSize[0];
     const newPattern: PatternSquare[][] = [];
-    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0]) : null;
+    // Generate new seed for new pattern
+    setMaskSeed(Math.random());
+    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed) : null;
     
     for (let row = 0; row < size; row++) {
       newPattern[row] = [];
@@ -228,7 +242,25 @@ export default function App() {
   // Initialize with random pattern when grid size or shape mode changes
   useEffect(() => {
     generateRandomPattern();
-  }, [gridSize[0], organicShape, edgeRoughness[0], horizontalPosition[0], verticalPosition[0]]); // Regenerate when shape settings change
+  }, [gridSize[0], organicShape, edgeRoughness[0]]); // Regenerate when shape settings change (not position)
+
+  // Update mask when position changes without regenerating grayscale values
+  useEffect(() => {
+    if (!organicShape || pattern.length === 0) return;
+
+    const size = gridSize[0];
+    const mask = generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0], maskSeed);
+
+    setPattern(prevPattern => {
+      const newPattern = prevPattern.map((row, rowIndex) =>
+        row.map((square, colIndex) => ({
+          ...square,
+          isVisible: mask?.[rowIndex]?.[colIndex] ?? true
+        }))
+      );
+      return newPattern;
+    });
+  }, [horizontalPosition[0], verticalPosition[0], organicShape, gridSize, edgeRoughness, maskSeed, generateOrganicMask]);
 
   // Redraw canvas when pattern changes
   useEffect(() => {
@@ -240,8 +272,24 @@ export default function App() {
   // Handle mouse down on canvas to start dragging
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!organicShape) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    // Calculate offset from click position to current shape center
+    const currentCenterX = (horizontalPosition[0] / 100) * canvasSize;
+    const currentCenterY = (verticalPosition[0] / 100) * canvasSize;
+
+    setDragOffset({
+      x: currentCenterX - clickX,
+      y: currentCenterY - clickY
+    });
     setIsDragging(true);
-  }, [organicShape]);
+  }, [organicShape, horizontalPosition, verticalPosition, canvasSize]);
 
   // Handle mouse move to update position while dragging
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -251,16 +299,20 @@ export default function App() {
     if (!canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    // Apply offset to maintain relative position from click
+    const newCenterX = mouseX + dragOffset.x;
+    const newCenterY = mouseY + dragOffset.y;
 
     // Convert pixel coordinates to percentage (0-100)
-    const horizPercent = Math.max(0, Math.min(100, (x / canvasSize) * 100));
-    const vertPercent = Math.max(0, Math.min(100, (y / canvasSize) * 100));
+    const horizPercent = Math.max(0, Math.min(100, (newCenterX / canvasSize) * 100));
+    const vertPercent = Math.max(0, Math.min(100, (newCenterY / canvasSize) * 100));
 
     setHorizontalPosition([Math.round(horizPercent)]);
     setVerticalPosition([Math.round(vertPercent)]);
-  }, [isDragging, organicShape, canvasSize]);
+  }, [isDragging, organicShape, canvasSize, dragOffset]);
 
   // Handle mouse up to stop dragging
   const handleMouseUp = useCallback(() => {
