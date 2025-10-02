@@ -16,13 +16,16 @@ export default function App() {
   const [pattern, setPattern] = useState<PatternSquare[][]>([]);
   const [organicShape, setOrganicShape] = useState(false);
   const [edgeRoughness, setEdgeRoughness] = useState([50]); // 0-100, controls edge smoothness
+  const [horizontalPosition, setHorizontalPosition] = useState([50]); // 0-100, center position
+  const [verticalPosition, setVerticalPosition] = useState([50]); // 0-100, center position
   const canvasSize = 400; // Fixed canvas size for display
 
   // Generate organic shape mask
-  const generateOrganicMask = useCallback((size: number, roughness: number): boolean[][] => {
+  const generateOrganicMask = useCallback((size: number, roughness: number, horizPos: number, vertPos: number): boolean[][] => {
     const mask: boolean[][] = [];
-    const centerX = size / 2;
-    const centerY = size / 2;
+    // Convert position from 0-100 to actual grid position (allowing outside the grid)
+    const centerX = (horizPos / 100) * size;
+    const centerY = (vertPos / 100) * size;
     const baseRadius = Math.min(size * 0.35, size / 2 - 1); // Ensure at least half squares are visible
     
     // Create noise-based edge variation
@@ -94,7 +97,7 @@ export default function App() {
   const generateRandomPattern = useCallback(() => {
     const size = gridSize[0];
     const newPattern: PatternSquare[][] = [];
-    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0]) : null;
+    const mask = organicShape ? generateOrganicMask(size, edgeRoughness[0], horizontalPosition[0], verticalPosition[0]) : null;
     
     for (let row = 0; row < size; row++) {
       newPattern[row] = [];
@@ -108,7 +111,7 @@ export default function App() {
     }
     
     setPattern(newPattern);
-  }, [gridSize, organicShape, edgeRoughness, generateOrganicMask]);
+  }, [gridSize, organicShape, edgeRoughness, horizontalPosition, verticalPosition, generateOrganicMask]);
 
   // Draw pattern on canvas
   const drawPattern = useCallback(() => {
@@ -224,7 +227,7 @@ export default function App() {
   // Initialize with random pattern when grid size or shape mode changes
   useEffect(() => {
     generateRandomPattern();
-  }, [gridSize[0], organicShape, edgeRoughness[0]]); // Regenerate when shape settings change
+  }, [gridSize[0], organicShape, edgeRoughness[0], horizontalPosition[0], verticalPosition[0]]); // Regenerate when shape settings change
 
   // Redraw canvas when pattern changes
   useEffect(() => {
@@ -286,23 +289,55 @@ export default function App() {
 
               {/* Edge Roughness Control - Only shown when organic shape is enabled */}
               {organicShape && (
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center">
-                    <label className="text-sm font-medium">Edge Roughness</label>
-                    <span className="text-sm text-gray-500">{edgeRoughness[0]}%</span>
+                <>
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <label className="text-sm font-medium">Edge Roughness</label>
+                      <span className="text-sm text-gray-500">{edgeRoughness[0]}%</span>
+                    </div>
+                    <Slider
+                      value={edgeRoughness}
+                      onValueChange={setEdgeRoughness}
+                      min={0}
+                      max={100}
+                      step={1}
+                      className="w-full"
+                    />
+                    <p className="text-xs text-gray-500">
+                      Controls how smooth (0%) or jagged (100%) the pattern edge appears
+                    </p>
                   </div>
-                  <Slider
-                    value={edgeRoughness}
-                    onValueChange={setEdgeRoughness}
-                    min={0}
-                    max={100}
-                    step={1}
-                    className="w-full"
-                  />
-                  <p className="text-xs text-gray-500">
-                    Controls how smooth (0%) or jagged (100%) the pattern edge appears
-                  </p>
-                </div>
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <label className="text-sm font-medium">Horizontal Position</label>
+                      <span className="text-sm text-gray-500">{horizontalPosition[0]}%</span>
+                    </div>
+                    <Slider
+                      value={horizontalPosition}
+                      onValueChange={setHorizontalPosition}
+                      min={0}
+                      max={100}
+                      step={1}
+                      className="w-full"
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <label className="text-sm font-medium">Vertical Position</label>
+                      <span className="text-sm text-gray-500">{verticalPosition[0]}%</span>
+                    </div>
+                    <Slider
+                      value={verticalPosition}
+                      onValueChange={setVerticalPosition}
+                      min={0}
+                      max={100}
+                      step={1}
+                      className="w-full"
+                    />
+                  </div>
+                </>
               )}
 
               {/* Shape Mode Toggle */}
