@@ -18,6 +18,7 @@ export default function App() {
   const [edgeRoughness, setEdgeRoughness] = useState([50]); // 0-100, controls edge smoothness
   const [horizontalPosition, setHorizontalPosition] = useState([50]); // 0-100, center position
   const [verticalPosition, setVerticalPosition] = useState([50]); // 0-100, center position
+  const [isDragging, setIsDragging] = useState(false);
   const canvasSize = 400; // Fixed canvas size for display
 
   // Generate organic shape mask
@@ -236,6 +237,41 @@ export default function App() {
     }
   }, [pattern, drawPattern]);
 
+  // Handle mouse down on canvas to start dragging
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!organicShape) return;
+    setIsDragging(true);
+  }, [organicShape]);
+
+  // Handle mouse move to update position while dragging
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDragging || !organicShape) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Convert pixel coordinates to percentage (0-100)
+    const horizPercent = Math.max(0, Math.min(100, (x / canvasSize) * 100));
+    const vertPercent = Math.max(0, Math.min(100, (y / canvasSize) * 100));
+
+    setHorizontalPosition([Math.round(horizPercent)]);
+    setVerticalPosition([Math.round(vertPercent)]);
+  }, [isDragging, organicShape, canvasSize]);
+
+  // Handle mouse up to stop dragging
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  // Handle mouse leave to stop dragging
+  const handleMouseLeave = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50 p-8">
       <div className="max-w-4xl mx-auto">
@@ -259,8 +295,13 @@ export default function App() {
                   style={{
                     width: canvasSize,
                     height: canvasSize,
-                    imageRendering: 'pixelated'
+                    imageRendering: 'pixelated',
+                    cursor: organicShape ? (isDragging ? 'grabbing' : 'grab') : 'default'
                   }}
+                  onMouseDown={handleMouseDown}
+                  onMouseMove={handleMouseMove}
+                  onMouseUp={handleMouseUp}
+                  onMouseLeave={handleMouseLeave}
                 />
               </div>
             </div>
